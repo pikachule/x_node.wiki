@@ -1,0 +1,90 @@
+<div class="post-content">
+            <!--
+author: yangxg
+cdate: 2017-4-21 11:28:54
+date: 2017-4-21 11:28:54
+title: linux设置shadowsocks+polipo代理
+category: linux
+keyword: shadowsocks,polipo
+-->
+<p><strong><code>为linux终端设置Shadowsocks代理</code></strong></p>
+<p>1、安装shadowsocks</p>
+<pre><code class="hljs sql">sudo apt-get <span class="hljs-keyword">install</span> python-pip
+sudo pip <span class="hljs-keyword">install</span> shadowsocks</code></pre>
+<p>安装好后，终端输入 <code>sslocal --help</code> 可以查看帮助</p>
+<p>2、创建配置文件 <code>shadowsocks.json</code>，其中服务器地址、端口号、密码为为购买或免费使用或自己搭建的服务器</p>
+<pre><code class="hljs json">{
+    <span class="hljs-attr">"server"</span>: <span class="hljs-string">"xxxx.com"</span>,
+    <span class="hljs-attr">"server_port"</span>: <span class="hljs-number">52239</span>,
+    <span class="hljs-attr">"local_address"</span>: <span class="hljs-string">"127.0.0.1"</span>,
+    <span class="hljs-attr">"local_port"</span>: <span class="hljs-number">1080</span>,
+    <span class="hljs-attr">"password"</span>: <span class="hljs-string">"passowrd"</span>,
+    <span class="hljs-attr">"timeout"</span>: <span class="hljs-number">600</span>,
+    <span class="hljs-attr">"method"</span>: <span class="hljs-string">"aes-256-cfb"</span>,
+    <span class="hljs-attr">"fast_open"</span>: <span class="hljs-literal">false</span>
+}</code></pre>
+<p>3、启动shadowsocks</p>
+<pre><code class="hljs css"><span class="hljs-selector-tag">sslocal</span> <span class="hljs-selector-tag">-c</span> <span class="hljs-selector-tag">shadowsocks</span><span class="hljs-selector-class">.json</span></code></pre>
+<p>守护进程模式启动</p>
+<pre><code class="hljs bash">sslocal -c shadowsocks.json <span class="hljs-_">-d</span> start</code></pre>
+<p>4、通过curl访问 验收下sock5代理是否已经生效</p>
+<pre><code class="hljs css">#不使用代理
+<span class="hljs-selector-tag">curl</span> <span class="hljs-selector-tag">ip</span><span class="hljs-selector-class">.gs</span>
+
+#使用代理
+<span class="hljs-selector-tag">curl</span> <span class="hljs-selector-tag">--socks5</span> 127<span class="hljs-selector-class">.0</span><span class="hljs-selector-class">.0</span><span class="hljs-selector-class">.1</span><span class="hljs-selector-pseudo">:1080</span> <span class="hljs-selector-tag">ip</span><span class="hljs-selector-class">.gs</span></code></pre>
+<hr>
+<p><strong><code>使用polipo将socks协议转换为http协议，完成终端全局http/https代理</code></strong></p>
+<p>Shadowsocks是我们常用的代理工具，它使用socks5协议，而终端很多工具目前只支持http和https等协议，对socks5协议支持不够好，所以
+我们为终端设置shadowsocks的思路就是将socks协议转换成http协议，然后为终端设置即可。</p>
+<p>安装polipo，进行二次转发（shadowsocks使用socks5协议通信，需搭配浏览器插件使用，若想要在系统全局使用，可使用polipo进行二次转发）</p>
+<pre><code class="hljs cs">sudo apt-<span class="hljs-keyword">get</span> install polipo</code></pre>
+<p>编辑配置文件，保存到/etc/polipo/config</p>
+<pre><code class="hljs ini"><span class="hljs-comment"># This file only needs to list configuration variables that deviate</span>
+<span class="hljs-comment"># from the default values.  See /usr/share/doc/polipo/examples/config.sample</span>
+<span class="hljs-comment"># and "polipo -v" for variables you can tweak and further information.</span>
+
+<span class="hljs-attr">logSyslog</span> = <span class="hljs-literal">true</span>
+<span class="hljs-attr">logFile</span> = /var/log/polipo/polipo.log
+
+<span class="hljs-attr">proxyAddress</span> = <span class="hljs-string">"0.0.0.0"</span>
+
+<span class="hljs-attr">socksParentProxy</span> = <span class="hljs-string">"127.0.0.1:1080"</span>
+<span class="hljs-attr">socksProxyType</span> = socks5
+<span class="hljs-attr">proxyPort</span> = <span class="hljs-number">8123</span>
+
+<span class="hljs-attr">chunkHighMark</span> = <span class="hljs-number">50331648</span>
+<span class="hljs-attr">objectHighMark</span> = <span class="hljs-number">16384</span>
+
+<span class="hljs-attr">serverMaxSlots</span> = <span class="hljs-number">64</span>
+<span class="hljs-attr">serverSlots</span> = <span class="hljs-number">16</span>
+<span class="hljs-attr">serverSlots1</span> = <span class="hljs-number">32</span></code></pre>
+<p>重启polipo服务</p>
+<pre><code class="hljs">/etc/init.d/polipo restart</code></pre>
+<p>通过curl验收代理http是否成功</p>
+<pre><code class="hljs nginx"><span class="hljs-comment">#不使用代理</span>
+<span class="hljs-attribute">curl</span> ip.gs
+
+<span class="hljs-comment">#使用代理</span>
+http_proxy=http://127.0.0.1:8123 curl ip.gs</code></pre>
+<p>当前会话全局设置</p>
+<p>如果嫌每次为每一个命令设置代理比较麻烦，可以为当前会话设置全局的代理。即使用 <code>export http_proxy=http://127.0.0.1:8123</code> 即可。 如果想撤销当前会话的http_proxy代理，使用 <code>unset http_proxy</code> 即可。 示例效果如下</p>
+<pre><code class="hljs ruby">root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment"># curl ip.gs</span>
+当前 IP：<span class="hljs-number">183.3</span>.<span class="hljs-number">144.146</span> 来自：中国广东广州 电信
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment">#</span>
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment"># export http_proxy=http://127.0.0.1:8123</span>
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment">#</span>
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment"># curl ip.gs</span>
+当前 IP：<span class="hljs-number">203.75</span>.<span class="hljs-number">21.27</span> 来自：中国台湾 hinet.net
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment">#</span>
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment"># unset http_proxy</span>
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment">#</span>
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment"># curl ip.gs</span>
+当前 IP：<span class="hljs-number">183.3</span>.<span class="hljs-number">144.146</span> 来自：中国广东广州 电信
+root@ubuntu<span class="hljs-symbol">:~</span><span class="hljs-comment">#</span></code></pre>
+<p>如果想要更长久的设置代理，可以将 export http_proxy=<a href="http://127.0.0.1:8123">http://127.0.0.1:8123</a> 加入 <code>.bashrc</code> 或者 <code>.bash_profile</code> 文件，然后Linux用户
+执行 <code>source ~/.bashrc</code> 更新当前bash配置</p>
+<p>参考</p>
+<p><a href="http://droidyue.com/blog/2016/04/04/set-shadowsocks-proxy-for-terminal/index.html">http://droidyue.com/blog/2016/04/04/set-shadowsocks-proxy-for-terminal/index.html</a>
+<a href="http://blog.csdn.net/liuqinglong_along/article/details/52463200">http://blog.csdn.net/liuqinglong_along/article/details/52463200</a></p>
+        </div>
